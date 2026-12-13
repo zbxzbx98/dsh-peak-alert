@@ -1,6 +1,6 @@
 # dsh-peak-alert
 
-DeepSeek 峰谷定价提示插件（DSH 客户端插件，纯前端，无后端依赖）。同一份代码同时兼容 DSH **0.1.x（`dsh web`）** 与 **0.2.x（桌面端 DeepSeek Harness）**。
+DeepSeek 峰谷定价提示插件（DSH 客户端插件，纯前端，无后端依赖）。同一份代码同时兼容 DSH **0.1.x / 0.2.x / 0.3.x**（`dsh web` 与桌面端 DeepSeek Harness）。
 
 时段规则（官方口径）：**北京时间周一至周五（不含中国法定节假日）09:00-12:00、14:00-18:00 为高峰时段；其余时段，包括周末及中国法定节假日全天，均为空闲时段**。空闲时段价格为高峰的一半（高峰 ≈ 空闲 ×2）。
 
@@ -79,7 +79,7 @@ dsh plugin --profile web add link:<绝对路径>/dsh-peak-alert
 dsh plugin --profile desktop add link:<绝对路径>/dsh-peak-alert
 ```
 
-桌面端 `0.2.0-rc.2` 起图标命名与 `peerDependencies` 范围都变了，插件自 `0.2.1` 起同时兼容两代运行时；更早的插件版本（≤ `0.2.0`）在桌面端会被安装前检查拒绝（`incompatible-version`），并会在打开「设置 → 通用设置」时因图标改名而报错。
+桌面端 `0.2.0-rc.2` 起图标命名与版本范围都变了，`0.3.0` 起又移除了 `conversation` 客户端服务；插件自 `0.3.0` 起同时兼容三代运行时。更早的插件版本在桌面端/新版 DSH 上会被安装前检查拒绝（`incompatible-version`），或在加载后不生效（设置行图标报错、等不到 `conversation` 服务）。
 
 安装后**重启 `dsh web` 并刷新页面**（桌面端则退出并重新打开应用）：高峰时段输入卡片变淡红，输入框下方状态条出现时段 chip。
 
@@ -117,8 +117,11 @@ dsh plugin --profile web remove dsh-peak-alert
 - 时段计算全部在浏览器完成（`Intl.DateTimeFormat` 取北京时间，不依赖本机时区）；唯一的外部请求是按年拉取第三方法定节假日表（见上文「法定节假日识别」）。
 - 结构：`dsh.client` 客户端插件 + `dsh.bundle.patch`（cordis.patch.yml 注册 `dsh-peak-alert` 行），node 半端为无操作占位。
 - 强度设置与节假日缓存存于浏览器 `localStorage`（非 DSH 设置文档），换浏览器/清缓存后会恢复默认（中档）并重新拉取节假日表。
-- **多版本兼容**：插件依赖的两代运行时都保留的契约——DOM 钩子 `[data-composer-card]` / `[data-composer-seat]` / 模型按钮 `aria-haspopup="menu"` 与 aria-label、slot `conversation.composer.dock` 与 `settings.general.item`、`Menu` 的 `items[].id` / `selectedId` / `onSelect(id)` 语义、`window.__ModuleLoader__.load({ id, factory })` 加载协议。**唯一差异是图标命名**：0.1.x 用尺寸后缀（`IconChevronDownOutline14`），0.2.x 用字重后缀（`IconChevronDownOutlineRegular`），插件按「新名优先 → 旧名兜底 → 都没有就不渲染该装饰性图标」处理，避免 React 收到 `undefined` 组件直接抛错。
-- **`peerDependencies` 的版本范围**：DSH 在安装前会用**运行时版本**去匹配这些范围（只检查名为 `@deepseek-ai/dsh` 或以 `@deepseek-ai/dsh-` 开头的项），不匹配就报 `incompatible-version`。因此本插件声明为 `^0.1.0-rc.6 || ^0.2.0-rc.2`。将来出现新的运行时版本（如 0.3.x）需要同步放宽，或逐版本豁免：`dsh plugin --profile <profile> allow-version <包名@版本> --dsh-version <运行时版本> --accept-risk`（豁免按精确版本记录，插件升级与 DSH 升级都不继承）。
+- **多版本兼容**：插件依赖的跨版本契约——DOM 钩子 `[data-composer-card]` / `[data-composer-seat]` / 模型按钮 `aria-haspopup="menu"` 与 aria-label、slot `conversation.composer.dock` 与 `settings.general.item`、`Menu` 的 `items[].id` / `selectedId` / `onSelect(id)` 语义、`window.__ModuleLoader__.load({ id, factory })` 加载协议——在 0.1.x / 0.2.x / 0.3.x 中都保留。需要兜底的三处差异：
+  1. **图标命名**：0.1.x 用尺寸后缀（`IconChevronDownOutline14`），0.2.x/0.3.x 用字重后缀（`IconChevronDownOutlineRegular`），按「新名优先 → 旧名兜底 → 都没有就不渲染该装饰性图标」处理，避免 React 收到 `undefined` 组件直接抛错。
+  2. **模型按钮 aria-label**：0.3.0 起未选模型时文案为「请选择模型」（选中后仍是「选择模型，当前 X」），匹配器把「请」设为可选前缀。
+  3. **slot 注册方式**：0.3.0 移除了 `conversation` 客户端服务，而目标 slot 未声明时 `slots.register` 会抛错。插件改用 `ctx.slots.inject(name, register)`——等该 slot 声明后再注册（声明变化时重跑），该 API 自 0.1.5 起就存在。React 19（0.2.3 起）下插件只使用 hooks 与 `jsx()`，无已移除 API。
+- **版本声明**：DSH 0.3.x 的兼容性检查**只看 `engines.dsh`**（存在时 peer 范围被完全忽略），更早的版本只看 `peerDependencies` 中以 `@deepseek-ai/dsh` 开头的项，且都拿**运行时版本**去匹配（预发布版本参与匹配）。因此本插件同时声明两者：`engines.dsh` 与 `peerDependencies` 都是 `>=0.1.0-rc.6 <0.4.0`。将来出现 0.4.x 需要同步放宽，或逐版本豁免：`dsh plugin --profile <profile> allow-version <包名@版本> --dsh-version <运行时版本> --accept-risk`（豁免按精确版本记录，插件升级与 DSH 升级都不继承）。
 
 ## 许可
 
